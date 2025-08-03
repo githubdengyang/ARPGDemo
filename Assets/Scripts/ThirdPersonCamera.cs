@@ -95,6 +95,8 @@ public class ThirdPersonCamera : MonoBehaviour
 		// 5. 当前相机位置即目标高度（未来可用于平滑调整）
 		current_cPos = desired_cPos;
 
+		// TODO:避障
+
 		// 6. 计算相机注视点（lookPoint），使注视点略向前、向右偏移，视角更自然
 		Vector3 lookPoint = current_cPos + targetLookAt.forward * 2f;
 		lookPoint += targetLookAt.right * Vector3.Dot(camDir * distance, targetLookAt.right);
