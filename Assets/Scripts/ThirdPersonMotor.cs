@@ -1,165 +1,94 @@
 using UnityEngine;
+using UnityEngine.Windows;
 
 namespace Invector.vCharacterController
 {
-	public class ThirdPersonMotor : MonoBehaviour
+	public partial  class ThirdPersonMotor : MonoBehaviour
 	{
-		#region Inspector Variables
-		[Header("- Movement")]
-
-		[Tooltip("关闭此选项可以使用上面的速度值移动角色，适用于非RootMotion动画；如果使用RootMotion，此值可以作为额外速度叠加")]
-		public bool useRootMotion = false;
-
-		[Tooltip("设置为 true 使用世界坐标旋转角色；设置为 false 则使用相机方向进行旋转 - 适用于等距视角相机")]
-		public bool rotateByWorld = false;
-
-		[Tooltip("启用后，按下冲刺键角色会持续奔跑直到体力耗尽或停止移动\n如果关闭，角色只会在按住冲刺键时奔跑")]
-		public bool useContinuousSprint = true;
-
-		[Tooltip("启用后，只在自由模式下可以冲刺")]
-		public bool sprintOnlyFree = true;
-
-		public enum LocomotionType
-		{
-			FreeWithStrafe,
-			OnlyStrafe,
-			OnlyFree,
-		}
-		public LocomotionType locomotionType = LocomotionType.FreeWithStrafe;
-
-		public MovementSpeed freeSpeed, strafeSpeed;
-
 		[Header("- Airborne")]
-
-		[Tooltip("使用刚体的当前速度来影响跳跃的远度")]
 		public bool jumpWithRigidbodyForce = false;
-
-		[Tooltip("空中时是否允许旋转")]
 		public bool jumpAndRotate = true;
-
-		[Tooltip("角色跳跃持续的时间")]
-		public float jumpTimer = 0.3f;
-
-		[Tooltip("增加跳跃高度；如果你只想用RootMotion跳跃，请将此值设为0")]
 		public float jumpHeight = 4f;
-
-		[Tooltip("角色空中移动时的速度")]
 		public float airSpeed = 5f;
 
-		[Tooltip("角色在空中移动方向的平滑度")]
 		public float airSmooth = 6f;
-
-		[Tooltip("当角色离地时施加额外重力")]
 		public float extraGravity = -10f;
 
-		[HideInInspector]
-		public float limitFallVelocity = -15f;
-
 		[Header("- Ground")]
-
-		[Tooltip("角色可以行走的地面层级")]
 		public LayerMask groundLayer = 1 << 0;
-
-		[Tooltip("距离地面超过此距离将视为不在地面上")]
 		public float groundMinDistance = 0.25f;
-
-		[Tooltip("最大地面检测距离")]
 		public float groundMaxDistance = 0.5f;
-
-		[Tooltip("角色能行走的最大坡度角度")]
 		[Range(30, 80)] public float slopeLimit = 75f;
-		#endregion
 
-		#region Components
+		protected float moveSpeed;
 
-		internal Animator animator;
-		internal Rigidbody _rigidbody;                                                      // access the Rigidbody component
-		internal PhysicMaterial frictionPhysics, maxFrictionPhysics, slippyPhysics;         // create PhysicMaterial for the Rigidbody
-		internal CapsuleCollider _capsuleCollider;                                          // access CapsuleCollider information
+		
+		protected RaycastHit groundHit;
 
-		#endregion
+		protected Vector3 colliderCenter;
+		protected float colliderRadius, colliderHeight;
 
-		#region Internal Variables
 
-		// movement bools
-		internal bool isJumping;
-		internal bool isStrafing
+
+		protected Animator animator;
+		protected Rigidbody _rigidbody;
+		protected CapsuleCollider _capsuleCollider;
+		protected PhysicMaterial frictionPhysics, maxFrictionPhysics, slippyPhysics;
+
+		protected ThirdPersonState state;
+
+
+
+		#region Init
+		protected virtual void Awake() 
 		{
-			get
-			{
-				return _isStrafing;
-			}
-			set
-			{
-				_isStrafing = value;
-			}
-		}
-		internal bool isGrounded { get; set; }
-		internal bool isSprinting { get; set; }
-		public bool stopMove { get; protected set; }
-
-		internal float inputMagnitude;                      // 设置输入强度，用于更新动画控制器中的动画
-		internal float verticalSpeed;                       // 根据垂直输入设置垂直速度
-		internal float horizontalSpeed;                     // 根据水平输入设置水平速度       
-		internal float moveSpeed;                           // 设置当前的移动速度，用于 MoveCharacter 方法
-		internal float verticalVelocity;                    // 设置刚体的垂直速度
-		internal float colliderRadius, colliderHeight;      // 存储胶囊体碰撞器的额外信息        
-		internal float heightReached;                       // 角色在空中达到的最大高度
-		internal float jumpCounter;                         // 用于跳跃计时，重置跳跃状态
-		internal float groundDistance;                      // 用于检测角色与地面的距离
-		internal RaycastHit groundHit;                      // 射线检测命中地面的信息 
-		internal bool lockMovement = false;                 // 是否锁定角色移动（不影响动画）
-		internal bool lockRotation = false;                 // 是否锁定角色旋转（不影响动画）        
-		internal bool _isStrafing;                          // 内部用于标记角色是否处于侧移状态                
-		internal Transform rotateTarget;                    // 通常为相机 Transform，用作旋转参考目标
-		internal Vector3 input;                             // 原始输入向量（来自玩家输入）
-		internal Vector3 colliderCenter;                    // 存储胶囊体碰撞器的中心点信息                
-		internal Vector3 inputSmooth;                       // 根据平滑参数生成平滑后的输入       
-		internal Vector3 moveDirection;                     // 记录角色的移动方向
-
-
-		#endregion
-
-		public void Init()
-		{
+			_rigidbody = GetComponent<Rigidbody>();
+			_capsuleCollider = GetComponent<CapsuleCollider>();
 			animator = GetComponent<Animator>();
+		}
+
+		public void Init(ThirdPersonState state)
+		{
 			animator.updateMode = AnimatorUpdateMode.AnimatePhysics;
 
-			// slides the character through walls and edges
-			frictionPhysics = new PhysicMaterial();
-			frictionPhysics.name = "frictionPhysics";
-			frictionPhysics.staticFriction = .25f;
-			frictionPhysics.dynamicFriction = .25f;
-			frictionPhysics.frictionCombine = PhysicMaterialCombine.Multiply;
+			colliderCenter = _capsuleCollider.center;
+			colliderRadius = _capsuleCollider.radius;
+			colliderHeight = _capsuleCollider.height;
 
-			// prevents the collider from slipping on ramps
-			maxFrictionPhysics = new PhysicMaterial();
-			maxFrictionPhysics.name = "maxFrictionPhysics";
-			maxFrictionPhysics.staticFriction = 1f;
-			maxFrictionPhysics.dynamicFriction = 1f;
-			maxFrictionPhysics.frictionCombine = PhysicMaterialCombine.Maximum;
+			state.isGrounded = true;
 
-			// air physics 
-			slippyPhysics = new PhysicMaterial();
-			slippyPhysics.name = "slippyPhysics";
-			slippyPhysics.staticFriction = 0f;
-			slippyPhysics.dynamicFriction = 0f;
-			slippyPhysics.frictionCombine = PhysicMaterialCombine.Minimum;
+			CreatePhysicsMaterials();
 
-			// rigidbody info
-			_rigidbody = GetComponent<Rigidbody>();
-
-			// capsule collider info
-			_capsuleCollider = GetComponent<CapsuleCollider>();
-
-			// save your collider preferences 
-			colliderCenter = GetComponent<CapsuleCollider>().center;
-			colliderRadius = GetComponent<CapsuleCollider>().radius;
-			colliderHeight = GetComponent<CapsuleCollider>().height;
-
-			isGrounded = true;
+			this.state = state;
 		}
 
+		protected void CreatePhysicsMaterials()
+		{
+			frictionPhysics = new PhysicMaterial("frictionPhysics")
+			{
+				staticFriction = 0.25f,
+				dynamicFriction = 0.25f,
+				frictionCombine = PhysicMaterialCombine.Multiply
+			};
+
+			maxFrictionPhysics = new PhysicMaterial("maxFrictionPhysics")
+			{
+				staticFriction = 1f,
+				dynamicFriction = 1f,
+				frictionCombine = PhysicMaterialCombine.Maximum
+			};
+
+			slippyPhysics = new PhysicMaterial("slippyPhysics")
+			{
+				staticFriction = 0f,
+				dynamicFriction = 0f,
+				frictionCombine = PhysicMaterialCombine.Minimum
+			};
+		}
+		#endregion
+
+
+		#region UpdateMotor 
 		public virtual void UpdateMotor()
 		{
 			CheckGround();
@@ -168,194 +97,91 @@ namespace Invector.vCharacterController
 			AirControl();
 		}
 
-		#region Locomotion
-
-		public virtual void SetControllerMoveSpeed(MovementSpeed speed)
-		{
-			if (speed.walkByDefault)
-				moveSpeed = Mathf.Lerp(moveSpeed, isSprinting ? speed.runningSpeed : speed.walkSpeed, speed.movementSmooth * Time.deltaTime);
-			else
-				moveSpeed = Mathf.Lerp(moveSpeed, isSprinting ? speed.sprintSpeed : speed.runningSpeed, speed.movementSmooth * Time.deltaTime);
-		}
-
-		public virtual void MoveCharacter(Vector3 _direction)
-		{
-			// calculate input smooth
-			inputSmooth = Vector3.Lerp(inputSmooth, input, (isStrafing ? strafeSpeed.movementSmooth : freeSpeed.movementSmooth) * Time.deltaTime);
-
-			if (!isGrounded || isJumping) return;
-
-			_direction.y = 0;
-			_direction.x = Mathf.Clamp(_direction.x, -1f, 1f);
-			_direction.z = Mathf.Clamp(_direction.z, -1f, 1f);
-			// limit the input
-			if (_direction.magnitude > 1f)
-				_direction.Normalize();
-
-			Vector3 targetPosition = (useRootMotion ? animator.rootPosition : _rigidbody.position) + _direction * (stopMove ? 0 : moveSpeed) * Time.deltaTime;
-			Vector3 targetVelocity = (targetPosition - transform.position) / Time.deltaTime;
-
-			bool useVerticalVelocity = true;
-			if (useVerticalVelocity) targetVelocity.y = _rigidbody.velocity.y;
-			_rigidbody.velocity = targetVelocity;
-		}
-
+		/// <summary>
+		/// 坡度检测
+		/// </summary>
 		public virtual void CheckSlopeLimit()
 		{
-			if (input.sqrMagnitude < 0.1) return;
+			if (state.input.sqrMagnitude < 0.1) return;
 
 			RaycastHit hitinfo;
 			var hitAngle = 0f;
 
-			if (Physics.Linecast(transform.position + Vector3.up * (_capsuleCollider.height * 0.5f), transform.position + moveDirection.normalized * (_capsuleCollider.radius + 0.2f), out hitinfo, groundLayer))
+			if (Physics.Linecast(transform.position + Vector3.up * (colliderHeight * 0.5f), transform.position + state.moveDirection.normalized * (colliderRadius + 0.2f), out hitinfo, groundLayer))
 			{
 				hitAngle = Vector3.Angle(Vector3.up, hitinfo.normal);
 
-				var targetPoint = hitinfo.point + moveDirection.normalized * _capsuleCollider.radius;
-				if ((hitAngle > slopeLimit) && Physics.Linecast(transform.position + Vector3.up * (_capsuleCollider.height * 0.5f), targetPoint, out hitinfo, groundLayer))
+				var targetPoint = hitinfo.point + state.moveDirection.normalized * colliderRadius;
+				if ((hitAngle > slopeLimit) && Physics.Linecast(transform.position + Vector3.up * (colliderHeight * 0.5f), targetPoint, out hitinfo, groundLayer))
 				{
 					hitAngle = Vector3.Angle(Vector3.up, hitinfo.normal);
 
 					if (hitAngle > slopeLimit && hitAngle < 85f)
 					{
-						stopMove = true;
+						state.stopMove = true;
 						return;
 					}
 				}
 			}
-			stopMove = false;
+			state.stopMove = false;
 		}
 
-		public virtual void RotateToPosition(Vector3 position)
-		{
-			Vector3 desiredDirection = position - transform.position;
-			RotateToDirection(desiredDirection.normalized);
-		}
-
-		public virtual void RotateToDirection(Vector3 direction)
-		{
-			RotateToDirection(direction, isStrafing ? strafeSpeed.rotationSpeed : freeSpeed.rotationSpeed);
-		}
-
-		public virtual void RotateToDirection(Vector3 direction, float rotationSpeed)
-		{
-			if (!jumpAndRotate && !isGrounded) return;
-			direction.y = 0f;
-			Vector3 desiredForward = Vector3.RotateTowards(transform.forward, direction.normalized, rotationSpeed * Time.deltaTime, .1f);
-			Quaternion _newRotation = Quaternion.LookRotation(desiredForward);
-			transform.rotation = _newRotation;
-		}
-
-		#endregion
-
-		#region Jump Methods
-
+		/// <summary>
+		/// 起跳
+		/// </summary>
 		protected virtual void ControlJumpBehaviour()
 		{
-			if (!isJumping) return;
+			if (!state.isJumping) return;
 
-			jumpCounter -= Time.deltaTime;
-			if (jumpCounter <= 0)
+			state.jumpCounter -= Time.deltaTime;
+			if (state.jumpCounter <= 0)
 			{
-				jumpCounter = 0;
-				isJumping = false;
+				state.jumpCounter = 0;
+				state.isJumping = false;
 			}
-			// apply extra force to the jump height   
+
 			var vel = _rigidbody.velocity;
 			vel.y = jumpHeight;
 			_rigidbody.velocity = vel;
 		}
 
-		public virtual void AirControl()
-		{
-			if ((isGrounded && !isJumping)) return;
-			if (transform.position.y > heightReached) heightReached = transform.position.y;
-			inputSmooth = Vector3.Lerp(inputSmooth, input, airSmooth * Time.deltaTime);
-
-			if (jumpWithRigidbodyForce && !isGrounded)
-			{
-				_rigidbody.AddForce(moveDirection * airSpeed * Time.deltaTime, ForceMode.VelocityChange);
-				return;
-			}
-
-			moveDirection.y = 0;
-			moveDirection.x = Mathf.Clamp(moveDirection.x, -1f, 1f);
-			moveDirection.z = Mathf.Clamp(moveDirection.z, -1f, 1f);
-
-			Vector3 targetPosition = _rigidbody.position + (moveDirection * airSpeed) * Time.deltaTime;
-			Vector3 targetVelocity = (targetPosition - transform.position) / Time.deltaTime;
-
-			targetVelocity.y = _rigidbody.velocity.y;
-			_rigidbody.velocity = Vector3.Lerp(_rigidbody.velocity, targetVelocity, airSmooth * Time.deltaTime);
-		}
-
-		protected virtual bool jumpFwdCondition
-		{
-			get
-			{
-				Vector3 p1 = transform.position + _capsuleCollider.center + Vector3.up * -_capsuleCollider.height * 0.5F;
-				Vector3 p2 = p1 + Vector3.up * _capsuleCollider.height;
-				return Physics.CapsuleCastAll(p1, p2, _capsuleCollider.radius * 0.5f, transform.forward, 0.6f, groundLayer).Length == 0;
-			}
-		}
-
-		#endregion
-
-		#region Ground Check                
-
+		#region Ground Check 
+		/// <summary>
+		/// 地面检测
+		/// </summary>
 		protected virtual void CheckGround()
 		{
 			CheckGroundDistance();
 			ControlMaterialPhysics();
 
-			if (groundDistance <= groundMinDistance)
+			if (state.groundDistance <= groundMinDistance)
 			{
-				isGrounded = true;
-				if (!isJumping && groundDistance > 0.05f)
+				state.isGrounded = true;
+				if (!state.isJumping && state.groundDistance > 0.05f)
 					_rigidbody.AddForce(transform.up * (extraGravity * 2 * Time.deltaTime), ForceMode.VelocityChange);
-
-				heightReached = transform.position.y;
 			}
 			else
 			{
-				if (groundDistance >= groundMaxDistance)
+				if (state.groundDistance >= groundMaxDistance)
 				{
 					// set IsGrounded to false 
-					isGrounded = false;
-					// check vertical velocity
-					verticalVelocity = _rigidbody.velocity.y;
-					// apply extra gravity when falling
-					if (!isJumping)
-					{
-						_rigidbody.AddForce(transform.up * extraGravity * Time.deltaTime, ForceMode.VelocityChange);
-					}
+					state.isGrounded = false;
 				}
-				else if (!isJumping)
+
+				if (!state.isJumping)
 				{
 					_rigidbody.AddForce(transform.up * (extraGravity * 2 * Time.deltaTime), ForceMode.VelocityChange);
 				}
 			}
 		}
 
-		protected virtual void ControlMaterialPhysics()
-		{
-			// change the physics material to very slip when not grounded
-			_capsuleCollider.material = (isGrounded && GroundAngle() <= slopeLimit + 1) ? frictionPhysics : slippyPhysics;
-
-			if (isGrounded && input == Vector3.zero)
-				_capsuleCollider.material = maxFrictionPhysics;
-			else if (isGrounded && input != Vector3.zero)
-				_capsuleCollider.material = frictionPhysics;
-			else
-				_capsuleCollider.material = slippyPhysics;
-		}
 
 		protected virtual void CheckGroundDistance()
 		{
 			if (_capsuleCollider != null)
 			{
 				// radius of the SphereCast
-				float radius = _capsuleCollider.radius * 0.9f;
+				float radius = colliderRadius * 0.9f;
 				var dist = 10f;
 				// ray for RayCast
 				Ray ray2 = new Ray(transform.position + new Vector3(0, colliderHeight / 2, 0), Vector3.down);
@@ -365,17 +191,33 @@ namespace Invector.vCharacterController
 				// sphere cast around the base of the capsule to check the ground distance
 				if (dist >= groundMinDistance)
 				{
-					Vector3 pos = transform.position + Vector3.up * (_capsuleCollider.radius);
+					Vector3 pos = transform.position + Vector3.up * (colliderRadius);
 					Ray ray = new Ray(pos, -Vector3.up);
-					if (Physics.SphereCast(ray, radius, out groundHit, _capsuleCollider.radius + groundMaxDistance, groundLayer) && !groundHit.collider.isTrigger)
+					if (Physics.SphereCast(ray, radius, out groundHit, colliderRadius + groundMaxDistance, groundLayer) && !groundHit.collider.isTrigger)
 					{
 						Physics.Linecast(groundHit.point + (Vector3.up * 0.1f), groundHit.point + Vector3.down * 0.15f, out groundHit, groundLayer);
 						float newDist = transform.position.y - groundHit.point.y;
 						if (dist > newDist) dist = newDist;
 					}
 				}
-				groundDistance = (float)System.Math.Round(dist, 2);
+				state.groundDistance = (float)System.Math.Round(dist, 2);
 			}
+		}
+
+		/// <summary>
+		/// 根据角色的移动状态和是否贴地，动态切换摩擦材质，控制滑动/停止行为：
+		/// </summary>
+		protected virtual void ControlMaterialPhysics()
+		{
+			// change the physics material to very slip when not grounded
+			_capsuleCollider.material = (state.isGrounded && GroundAngle() <= slopeLimit + 1) ? frictionPhysics : slippyPhysics;
+
+			if (state.isGrounded && state.input == Vector3.zero)
+				_capsuleCollider.material = maxFrictionPhysics;
+			else if (state.isGrounded && state.input != Vector3.zero)
+				_capsuleCollider.material = frictionPhysics;
+			else
+				_capsuleCollider.material = slippyPhysics;
 		}
 
 		public virtual float GroundAngle()
@@ -383,42 +225,125 @@ namespace Invector.vCharacterController
 			var groundAngle = Vector3.Angle(groundHit.normal, Vector3.up);
 			return groundAngle;
 		}
+		#endregion Ground Check              
 
-		public virtual float GroundAngleFromDirection()
+		/// <summary>
+		/// 空中控制
+		/// </summary>
+		public virtual void AirControl()
 		{
-			var dir = isStrafing && input.magnitude > 0 ? (transform.right * input.x + transform.forward * input.z).normalized : transform.forward;
-			var movementAngle = Vector3.Angle(dir, groundHit.normal) - 90;
-			return movementAngle;
+			if ((state.isGrounded && !state.isJumping)) return;
+			if (jumpWithRigidbodyForce && !state.isGrounded)
+			{
+				//施加前进力
+				_rigidbody.AddForce(state.moveDirection * airSpeed * Time.deltaTime, ForceMode.VelocityChange);
+			}
+			else
+			{
+				//改变速度
+				state.moveDirection.y = 0;
+				state.moveDirection.x = Mathf.Clamp(state.moveDirection.x, -1f, 1f);
+				state.moveDirection.z = Mathf.Clamp(state.moveDirection.z, -1f, 1f);
+
+				Vector3 targetPosition = _rigidbody.position + (state.moveDirection * airSpeed) * Time.deltaTime;
+				Vector3 targetVelocity = (targetPosition - transform.position) / Time.deltaTime;
+
+				targetVelocity.y = _rigidbody.velocity.y;
+				_rigidbody.velocity = Vector3.Lerp(_rigidbody.velocity, targetVelocity, airSmooth * Time.deltaTime);
+			}
 		}
+
 
 		#endregion
 
-		[System.Serializable]
-		public class MovementSpeed
+
+		public virtual void MoveCharacter(Vector3 _direction, Vector3 currPos)
 		{
-			[Range(1f, 20f)]
-			public float movementSmooth = 6f;
+			if (!state.isGrounded || state.isJumping) return;
 
-			[Range(0f, 1f)]
-			public float animationSmooth = 0.2f;
+			_direction.y = 0;
+			_direction.x = Mathf.Clamp(_direction.x, -1f, 1f);
+			_direction.z = Mathf.Clamp(_direction.z, -1f, 1f);
+			// limit the state.input
+			if (_direction.magnitude > 1f)
+				_direction.Normalize();
 
-			[Tooltip("角色的旋转速度")]
-			public float rotationSpeed = 16f;
+			Vector3 targetPosition = (currPos) + _direction * (state.stopMove ? 0 : moveSpeed) * Time.deltaTime;
+			Vector3 targetVelocity = (targetPosition - transform.position) / Time.deltaTime;
 
-			[Tooltip("启用后默认使用走路而不是奔跑")]
-			public bool walkByDefault = false;
-
-			[Tooltip("站立时是否跟随相机方向旋转")]
-			public bool rotateWithCamera = false;
-
-			[Tooltip("使用刚体或在使用RootMotion时的额外行走速度")]
-			public float walkSpeed = 2f;
-
-			[Tooltip("使用刚体或在使用RootMotion时的额外奔跑速度")]
-			public float runningSpeed = 4f;
-
-			[Tooltip("使用刚体或在使用RootMotion时的额外冲刺速度")]
-			public float sprintSpeed = 6f;
+			bool useVerticalVelocity = true;
+			if (useVerticalVelocity) targetVelocity.y = _rigidbody.velocity.y;
+			_rigidbody.velocity = targetVelocity;
 		}
+
+		public virtual void UpdateMoveDirection(Transform referenceTransform = null)
+		{
+			state.inputSmooth = Vector3.Lerp(state.inputSmooth, state.input, (state.isStrafing ? state.strafeSpeed.movementSmooth : state.freeSpeed.movementSmooth) * Time.deltaTime);
+
+			if (state.input.magnitude <= 0.01)
+			{
+				state.moveDirection = Vector3.Lerp(state.moveDirection, Vector3.zero, (state.isStrafing ? state.strafeSpeed.movementSmooth : state.freeSpeed.movementSmooth) * Time.deltaTime);
+				return;
+			}
+			if (referenceTransform && !state.rotateByWorld)
+			{
+				//get the right-facing direction of the referenceTransform
+				var right = referenceTransform.right;
+				right.y = 0;
+				//get the forward direction relative to referenceTransform Right
+				var forward = Quaternion.AngleAxis(-90, Vector3.up) * right;
+				// determine the direction the player will face based on input and the referenceTransform's right and forward directions
+				state.moveDirection = (state.inputSmooth.x * right) + (state.inputSmooth.z * forward);
+			}
+			else
+			{
+				state.moveDirection = new Vector3(state.inputSmooth.x, 0, state.inputSmooth.z);
+			}
+		}
+
+		public virtual void RotateToDirection(Vector3 direction)
+		{
+			RotateToDirection(direction, state.isStrafing ? state.strafeSpeed.rotationSpeed : state.freeSpeed.rotationSpeed);
+		}
+
+		public virtual void RotateToDirection(Vector3 direction, float rotationSpeed)
+		{
+			if (!jumpAndRotate && !state.isGrounded) return;
+			direction.y = 0f;
+			Vector3 desiredForward = Vector3.RotateTowards(transform.forward, direction.normalized, rotationSpeed * Time.deltaTime, .1f);
+			Quaternion _newRotation = Quaternion.LookRotation(desiredForward);
+			transform.rotation = _newRotation;
+		}
+
+
+		public virtual bool CanJump()
+		{
+			return state.isGrounded                        // 角色在地面上
+				&& GroundAngle() < slopeLimit     // 当前地面坡度小于最大坡度限制
+				&& !state.isJumping                        // 角色当前没有处于跳跃状态
+				&& !state.stopMove;                        // 没有被强制停止移动（比如在陡坡等）
+		}
+
+		public virtual void SetControllerMoveSpeed(MovementSpeed speed)
+		{
+			if (speed.walkByDefault)
+				moveSpeed = Mathf.Lerp(moveSpeed, state.isSprinting ? speed.runningSpeed : speed.walkSpeed, speed.movementSmooth * Time.deltaTime);
+			else
+				moveSpeed = Mathf.Lerp(moveSpeed, state.isSprinting ? speed.sprintSpeed : speed.runningSpeed, speed.movementSmooth * Time.deltaTime);
+		}
+		
+	}
+
+	[System.Serializable]
+	public class MovementSpeed
+	{
+		public float movementSmooth = 6f;
+		public float animationSmooth = 0.2f;
+		public float rotationSpeed = 16f;
+		public bool walkByDefault = false;
+		public bool rotateWithCamera = false;
+		public float walkSpeed = 2f;
+		public float runningSpeed = 4f;
+		public float sprintSpeed = 6f;
 	}
 }

@@ -4,124 +4,154 @@ using UnityEngine.Windows;
 
 namespace Invector.vCharacterController
 {
-	public class ThirdPersonController : ThirdPersonAnimator
+	[RequireComponent(typeof(ThirdPersonMotor))]
+	[RequireComponent(typeof(ThirdPersonAnimator))]
+	public class ThirdPersonController : MonoBehaviour
 	{
+		public bool useRootMotion = false;
+
+
+		public ThirdPersonState state = new ThirdPersonState();
+
+		private ThirdPersonMotor tpMotor;
+		private ThirdPersonAnimator tpAnimator;
+		private ThirdPersonCamera tpCamera;
+		private Animator animator;
+		private Camera cameraMain;
+		private Transform rotateTarget;
+		private Rigidbody rigidbody;
+
+		protected virtual void Awake()
+		{
+			tpMotor = GetComponent<ThirdPersonMotor>();
+			tpAnimator = GetComponent<ThirdPersonAnimator>();
+			tpCamera = FindObjectOfType<ThirdPersonCamera>();
+			rigidbody = GetComponent<Rigidbody>();
+			animator = GetComponent<Animator>();
+		}
+
+
+		protected virtual void Start()
+		{
+			tpCamera?.SetMainTarget(transform);
+			tpMotor.Init(state);
+			tpAnimator.Init(state);
+			rotateTarget = Camera.main?.transform;
+		}
+
+
+		protected virtual void Update() 
+		{
+			tpMotor.UpdateMoveDirection(tpCamera?.transform);
+		}
+
+		protected virtual void FixedUpdate()
+		{
+		
+			tpMotor.UpdateMotor();
+			ControlMoveSpeed();
+			ControlMove();
+			ControlRotationType(); 
+		}
+
+		public virtual void OnAnimatorMove()
+		{
+			ControlAnimatorRootMotion(); 
+		}
+
+	
 		public virtual void ControlAnimatorRootMotion()
 		{
 			if (!this.enabled) return;
 
-			if (inputSmooth == Vector3.zero)
+			if (state.input == Vector3.zero)
 			{
 				transform.position = animator.rootPosition;
 				transform.rotation = animator.rootRotation;
 			}
 
 			if (useRootMotion)
-				MoveCharacter(moveDirection);
+				tpMotor.MoveCharacter(state.moveDirection, animator.rootPosition);
 		}
 
-		public virtual void ControlLocomotionType()
+		public virtual void ControlMoveSpeed()
 		{
-			if (lockMovement) return;
-
-			if (locomotionType.Equals(LocomotionType.FreeWithStrafe) && !isStrafing || locomotionType.Equals(LocomotionType.OnlyFree))
+			if (!state.isStrafing)
 			{
-				SetControllerMoveSpeed(freeSpeed);
-				SetAnimatorMoveSpeed(freeSpeed);
+				tpMotor.SetControllerMoveSpeed(state.freeSpeed);
+				tpAnimator.SetAnimatorMoveSpeed(state.freeSpeed);
 			}
-			else if (locomotionType.Equals(LocomotionType.OnlyStrafe) || locomotionType.Equals(LocomotionType.FreeWithStrafe) && isStrafing)
+			else if (state.isStrafing)
 			{
-				isStrafing = true;
-				SetControllerMoveSpeed(strafeSpeed);
-				SetAnimatorMoveSpeed(strafeSpeed);
+				tpMotor.SetControllerMoveSpeed(state.strafeSpeed);
+				tpAnimator.SetAnimatorMoveSpeed(state.strafeSpeed);
 			}
+		}
 
+		public virtual void ControlMove() 
+		{
 			if (!useRootMotion)
-				MoveCharacter(moveDirection);
+				tpMotor.MoveCharacter(state.moveDirection, rigidbody.position);
 		}
 
 		public virtual void ControlRotationType()
 		{
-			if (lockRotation) return;
-
-			bool validInput = input != Vector3.zero || (isStrafing ? strafeSpeed.rotateWithCamera : freeSpeed.rotateWithCamera);
+			bool validInput = state.input != Vector3.zero || (state.isStrafing ? state.strafeSpeed.rotateWithCamera : state.freeSpeed.rotateWithCamera);
 			if (validInput)
 			{
-				// calculate input smooth
-				inputSmooth = Vector3.Lerp(inputSmooth, input, (isStrafing ? strafeSpeed.movementSmooth : freeSpeed.movementSmooth) * Time.deltaTime);
-				Vector3 dir = (isStrafing && (!isSprinting || sprintOnlyFree == false) || (freeSpeed.rotateWithCamera && input == Vector3.zero)) && rotateTarget ? rotateTarget.forward : moveDirection;
-				RotateToDirection(dir);
+				Vector3 dir = (state.isStrafing && (!state.isSprinting || state.sprintOnlyFree == false) || (state.freeSpeed.rotateWithCamera && state.input == Vector3.zero)) && rotateTarget ? rotateTarget.forward : state.moveDirection;
+				tpMotor.RotateToDirection(dir);
 			}
 		}
 
-		public virtual void UpdateMoveDirection(Transform referenceTransform = null)
-		{
-			if (input.magnitude <= 0.01)
-			{
-				moveDirection = Vector3.Lerp(moveDirection, Vector3.zero, (isStrafing ? strafeSpeed.movementSmooth : freeSpeed.movementSmooth) * Time.deltaTime);
-				return;
-			}
-			if (referenceTransform && !rotateByWorld)
-			{
-				//get the right-facing direction of the referenceTransform
-				var right = referenceTransform.right;
-				right.y = 0;
-				//get the forward direction relative to referenceTransform Right
-				var forward = Quaternion.AngleAxis(-90, Vector3.up) * right;
-				// determine the direction the player will face based on input and the referenceTransform's right and forward directions
-				moveDirection = (inputSmooth.x * right) + (inputSmooth.z * forward);
-			}
-			else
-			{
-				moveDirection = new Vector3(inputSmooth.x, 0, inputSmooth.z);
-			}
-		}
+		
 
 		public virtual void Sprint(bool value)
 		{
-			var sprintConditions = (input.sqrMagnitude > 0.1f && isGrounded &&
-				!(isStrafing && !strafeSpeed.walkByDefault && (horizontalSpeed >= 0.5 || horizontalSpeed <= -0.5 || verticalSpeed <= 0.1f)));
+			var sprintConditions = (state.input.sqrMagnitude > 0.1f 
+				&& state.isGrounded 
+				&& !(state.isStrafing 
+				&& !state.strafeSpeed.walkByDefault 
+				&& (state.horizontalSpeed >= 0.5 || state.horizontalSpeed <= -0.5 || state.verticalSpeed <= 0.1f)));
 
 			if (value && sprintConditions)
 			{
-				if (input.sqrMagnitude > 0.1f)
+				if (state.input.sqrMagnitude > 0.1f)
 				{
-					if (isGrounded && useContinuousSprint)
+					if (state.isGrounded && state.useContinuousSprint)
 					{
-						isSprinting = !isSprinting;
+						state.isSprinting = !state.isSprinting;
 					}
-					else if (!isSprinting)
+					else if (!state.isSprinting)
 					{
-						isSprinting = true;
+						state.isSprinting = true;
 					}
 				}
-				else if (!useContinuousSprint && isSprinting)
+				else if (!state.useContinuousSprint && state.isSprinting)
 				{
-					isSprinting = false;
+					state.isSprinting = false;
 				}
 			}
-			else if (isSprinting)
+			else if (state.isSprinting)
 			{
-				isSprinting = false;
+				state.isSprinting = false;
 			}
 		}
 
 		public virtual void Strafe()
 		{
-			isStrafing = !isStrafing;
+			state.isStrafing = !state.isStrafing;
 		}
 
 		public virtual void Jump()
 		{
-			// trigger jump behaviour
-			jumpCounter = jumpTimer;
-			isJumping = true;
+			if (tpMotor.CanJump())
+			{
+				state.jumpCounter = state.jumpTimer;
+				state.isJumping = true;
 
-			// trigger jump animations
-			if (input.sqrMagnitude < 0.1f)
-				animator.CrossFadeInFixedTime("Jump", 0.1f);
-			else
-				animator.CrossFadeInFixedTime("JumpMove", .2f);
+				tpAnimator.PlayJumpAnimation(state.input.sqrMagnitude);
+			}
 		}
 	}
 }

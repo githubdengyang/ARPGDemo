@@ -533,6 +533,22 @@ PrefabInstance:
   m_Modification:
     m_TransformParent: {fileID: 0}
     m_Modifications:
+    - target: {fileID: 1559499374, guid: 3977dac31f89e9a49b91719c9daba507, type: 3}
+      propertyPath: state.jumpTimer
+      value: 0.3
+      objectReference: {fileID: 0}
+    - target: {fileID: 1559499374, guid: 3977dac31f89e9a49b91719c9daba507, type: 3}
+      propertyPath: state.strafeSpeed.rotateWithCamera
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 6610591477853870926, guid: 3977dac31f89e9a49b91719c9daba507, type: 3}
+      propertyPath: jumpHeight
+      value: 4
+      objectReference: {fileID: 0}
+    - target: {fileID: 6610591477853870926, guid: 3977dac31f89e9a49b91719c9daba507, type: 3}
+      propertyPath: groundLayer.m_Bits
+      value: 8
+      objectReference: {fileID: 0}
     - target: {fileID: 9209444838493008709, guid: 3977dac31f89e9a49b91719c9daba507, type: 3}
       propertyPath: m_Name
       value: Player

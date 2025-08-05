@@ -37,6 +37,7 @@ public class ThirdPersonCamera : MonoBehaviour
 	void Start()
 	{
 		Init();
+		
 	}
 
 	public void Init()
