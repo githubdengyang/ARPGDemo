@@ -37,6 +37,7 @@ public class ThirdPersonCamera : MonoBehaviour
 	{
 		if (!target) return;
 
+		//todo : ¸úËæºÍÐý×ª±ÜÃâ¶¶¶¯
 		CalculatePosition();
 
 		transform.position = _desiredPosition;

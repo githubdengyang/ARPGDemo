@@ -27,4 +27,11 @@ public class ThirdPersonController : MonoBehaviour
 		animator.UpdateAnimatorMoveSpeed(input, isSprinting);
 		animator.UpdateAnimator();
 	}
+
+	public void Sprint(bool value)
+	{
+		//todo:³å´ÌÌõ¼þ
+	}
+
+
 }
