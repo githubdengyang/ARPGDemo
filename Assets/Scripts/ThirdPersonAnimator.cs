@@ -1,7 +1,12 @@
 using UnityEngine;
+using UnityEngine.EventSystems;
 
 public class ThirdPersonAnimator : MonoBehaviour
 {
+	public const float walkSpeed = 0.5f;
+	public const float runningSpeed = 1f;
+	public const float sprintSpeed = 1.5f;
+	private float speed;
 	private Animator _anim;
 	private ThirdPersonMotor _motor;
 	private ThirdPersonController _controller;
@@ -13,9 +18,18 @@ public class ThirdPersonAnimator : MonoBehaviour
 		_controller = GetComponent<ThirdPersonController>();
 	}
 
-	public void UpdateMovement(Vector2 input)
+
+
+	public void UpdateAnimator()
 	{
-		float speed = input.magnitude;
 		_anim.SetFloat("Speed", speed);
+	}
+
+	public void UpdateAnimatorMoveSpeed(Vector2 input, bool isSprinting)
+	{
+		if (_motor.walkByDefault)
+			speed = Mathf.Clamp(input.magnitude, 0, isSprinting ? runningSpeed : walkSpeed);
+		else
+			speed = Mathf.Clamp(isSprinting ? input.magnitude + 0.5f : input.magnitude, 0, isSprinting ? sprintSpeed : runningSpeed);
 	}
 }

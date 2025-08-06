@@ -4,10 +4,9 @@ using UnityEngine;
 [RequireComponent(typeof(ThirdPersonAnimator))]
 public class ThirdPersonController : MonoBehaviour
 {
-	[HideInInspector]
-	public Vector3 input;  // 供 ThirdPersonInput 直接写入
-	public bool jumpPressed = false; // 新增字段
-	public bool isSprinting = false; // 新增字段
+	public Vector2 input; 
+	public bool jumpPressed = false; 
+	public bool isSprinting = false; 
 	
 	private ThirdPersonMotor motor;
 	private ThirdPersonAnimator animator;
@@ -20,10 +19,12 @@ public class ThirdPersonController : MonoBehaviour
 
 	private void FixedUpdate()
 	{
-		Vector2 movementInput = new Vector2(input.x, input.z);
+		motor.UpdateMoveDirection(input);
+		motor.UpdateSpeed(input, isSprinting);
+		motor.RotateCharacter();
+		motor.Move();
 
-		motor.Move(movementInput);
-		animator.UpdateMovement(movementInput);
-
+		animator.UpdateAnimatorMoveSpeed(input, isSprinting);
+		animator.UpdateAnimator();
 	}
 }

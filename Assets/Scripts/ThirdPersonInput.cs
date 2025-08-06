@@ -37,7 +37,7 @@ public class ThirdPersonInput : MonoBehaviour
 	{
 		
 		controller.input.x = UnityEngine.Input.GetAxis(horizontalInput);
-		controller.input.z = UnityEngine.Input.GetAxis(verticallInput);
+		controller.input.y = UnityEngine.Input.GetAxis(verticallInput);
 
 		controller.jumpPressed = UnityEngine.Input.GetKeyDown(jumpInput);
 		controller.isSprinting = UnityEngine.Input.GetKey(sprintInput);
