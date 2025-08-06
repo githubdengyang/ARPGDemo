@@ -1,62 +1,51 @@
 using UnityEngine;
 
-namespace Invector.vCharacterController
+[RequireComponent(typeof(ThirdPersonController))]
+[RequireComponent(typeof(ThirdPersonMotor))]
+[RequireComponent(typeof(ThirdPersonAnimator))]
+public class ThirdPersonInput : MonoBehaviour
 {
-	[RequireComponent(typeof(ThirdPersonController))]
-	public class ThirdPersonInput : MonoBehaviour
+	[Header("Controller Input")]
+	public string horizontalInput = "Horizontal";
+	public string verticallInput = "Vertical";
+	public KeyCode jumpInput = KeyCode.Space;
+	public KeyCode strafeInput = KeyCode.Tab;
+	public KeyCode sprintInput = KeyCode.LeftShift;
+
+	[Header("Camera Input")]
+	public string rotateCameraXInput = "Mouse X";
+	public string rotateCameraYInput = "Mouse Y";
+
+	protected ThirdPersonController controller;
+	protected ThirdPersonMotor motor;
+	protected ThirdPersonAnimator animator;
+	protected ThirdPersonCamera cam;
+	protected virtual void Awake()
 	{
-		#region Variables       
+		controller = GetComponent<ThirdPersonController>();
+		motor = GetComponent<ThirdPersonMotor>();
+		animator = GetComponent<ThirdPersonAnimator>();
+		cam = FindObjectOfType<ThirdPersonCamera>();
+	}
 
-		[Header("Controller Input")]
-		public string horizontalInput = "Horizontal";
-		public string verticallInput = "Vertical";
-		public KeyCode jumpInput = KeyCode.Space;
-		public KeyCode strafeInput = KeyCode.Tab;
-		public KeyCode sprintInput = KeyCode.LeftShift;
+	protected virtual void Update()
+	{
+		InputHandle();
+	}
 
-		[Header("Camera Input")]
-		public string rotateCameraXInput = "Mouse X";
-		public string rotateCameraYInput = "Mouse Y";
+	protected virtual void InputHandle()
+	{
+		
+		controller.input.x = UnityEngine.Input.GetAxis(horizontalInput);
+		controller.input.z = UnityEngine.Input.GetAxis(verticallInput);
 
-		protected ThirdPersonController controller;
-		protected ThirdPersonMotor motor;
-		protected ThirdPersonAnimator animator;
-		protected ThirdPersonCamera cam;
-		#endregion
-		protected virtual void Awake()
-		{
-			controller = GetComponent<ThirdPersonController>();
-			motor = GetComponent<ThirdPersonMotor>();
-			animator = GetComponent<ThirdPersonAnimator>();
-			cam = FindObjectOfType<ThirdPersonCamera>();
-		}
+		controller.jumpPressed = UnityEngine.Input.GetKeyDown(jumpInput);
+		controller.isSprinting = UnityEngine.Input.GetKey(sprintInput);
 
-		protected virtual void Update()
-		{
-			InputHandle();
-		}
+		var Y = UnityEngine.Input.GetAxis(rotateCameraYInput);
+		var X = UnityEngine.Input.GetAxis(rotateCameraXInput);
+		if (cam != null)
+			cam.RotateCamera(X, Y);
 
-		protected virtual void InputHandle()
-		{
-			controller.state.input.x = Input.GetAxis(horizontalInput);
-			controller.state.input.z = Input.GetAxis(verticallInput);
-
-			if (Input.GetKeyDown(sprintInput))
-				controller.Sprint(true);
-			else if (Input.GetKeyUp(sprintInput))
-				controller.Sprint(false);
-
-			if (Input.GetKeyDown(strafeInput))
-				controller.Strafe();
-
-			if (Input.GetKeyDown(jumpInput))
-				controller.Jump();
-
-			var Y = Input.GetAxis(rotateCameraYInput);
-			var X = Input.GetAxis(rotateCameraXInput);
-			if (cam != null)
-				cam.RotateCamera(X, Y);
-
-		}
 	}
 }
