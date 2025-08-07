@@ -16,6 +16,7 @@ public class ThirdPersonInput : MonoBehaviour
 	public string rotateCameraXInput = "Mouse X";
 	public string rotateCameraYInput = "Mouse Y";
 
+
 	protected ThirdPersonController controller;
 	protected ThirdPersonMotor motor;
 	protected ThirdPersonAnimator animator;
@@ -35,7 +36,6 @@ public class ThirdPersonInput : MonoBehaviour
 
 	protected virtual void InputHandle()
 	{
-		
 		controller.input.x = UnityEngine.Input.GetAxis(horizontalInput);
 		controller.input.y = UnityEngine.Input.GetAxis(verticallInput);
 
@@ -46,6 +46,5 @@ public class ThirdPersonInput : MonoBehaviour
 		var X = UnityEngine.Input.GetAxis(rotateCameraXInput);
 		if (cam != null)
 			cam.RotateCamera(X, Y);
-
 	}
 }
