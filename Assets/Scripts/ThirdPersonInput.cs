@@ -16,6 +16,10 @@ public class ThirdPersonInput : MonoBehaviour
 	public string rotateCameraXInput = "Mouse X";
 	public string rotateCameraYInput = "Mouse Y";
 
+	
+	public bool AttackLeft => Input.GetButtonDown("Fire1");
+	public bool AttackRight => Input.GetButtonDown("Fire2");
+
 
 	protected ThirdPersonController controller;
 	protected ThirdPersonMotor motor;
@@ -46,5 +50,10 @@ public class ThirdPersonInput : MonoBehaviour
 		var X = UnityEngine.Input.GetAxis(rotateCameraXInput);
 		if (cam != null)
 			cam.RotateCamera(X, Y);
+
+		if (Input.GetButtonDown("Fire1"))
+			controller.Attack(HandType.Left);
+		if (Input.GetButtonDown("Fire2"))
+			controller.Attack(HandType.Right);
 	}
 }

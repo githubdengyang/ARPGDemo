@@ -1,4 +1,5 @@
 using UnityEngine;
+public enum HandType { Left, Right }
 
 [RequireComponent(typeof(ThirdPersonMotor))]
 [RequireComponent(typeof(ThirdPersonAnimator))]
@@ -28,6 +29,12 @@ public class ThirdPersonController : MonoBehaviour
 		animator.UpdateAnimator();
 	}
 
+	public PlayerAttack playerAttack;
+
+	public void Attack(HandType hand)
+	{
+		playerAttack.TryAttack(hand);
+	}
 	public void Sprint(bool value)
 	{
 		//todo:³å´ÌÌõ¼þ
