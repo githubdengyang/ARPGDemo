@@ -1,18 +1,19 @@
 using System.Collections;
 using System.Collections.Generic;
+using System.Globalization;
 using UnityEngine;
 
 public class PlayerManager : MonoBehaviour
 {
-    // Start is called before the first frame update
-    void Start()
-    {
-        
-    }
+	[HideInInspector] public PlayerLocomotionManager playerLocomotionManager;
 
-    // Update is called once per frame
-    void Update()
+	protected void Awake()
     {
-        
-    }
+		playerLocomotionManager = GetComponent<PlayerLocomotionManager>();
+	}
+
+	protected void Update()
+	{
+		playerLocomotionManager.HandleAllMovement();
+	}
 }
